@@ -1,12 +1,11 @@
 import React, { useState, useEffect, useRef } from 'react';
-import { useNavigate } from 'react-router-dom';
+import { useNavigate, useLocation } from 'react-router-dom';
 import './Navbar.css';
 
 /* ── SVG SnapBuy Brand Logo ─────────────────────────────────────────────────── */
 const SnapBuyLogo = () => (
   <svg width="34" height="34" viewBox="0 0 40 40" fill="none" xmlns="http://www.w3.org/2000/svg" aria-hidden="true">
     <rect width="40" height="40" rx="10" fill="url(#snapbuy_grad)" />
-    {/* Geometric bag/cart mark with sleek 'S' visual */}
     <path d="M12 15L15 28C15.2 28.8 15.9 29.5 16.8 29.5H27.2C28.1 29.5 28.8 28.8 29 28L32 15H12Z" stroke="white" strokeWidth="2.2" strokeLinejoin="round" />
     <path d="M16 15V12C16 9.8 17.8 8 20 8C22.2 8 24 9.8 24 12V15" stroke="white" strokeWidth="2.2" strokeLinecap="round" />
     <path d="M17 21C17 21 19 19 22 21C25 23 23 25.5 21 25.5C19 25.5 17 24 17 24" stroke="#ffffff" strokeWidth="2" strokeLinecap="round" />
@@ -19,7 +18,6 @@ const SnapBuyLogo = () => (
   </svg>
 );
 
-/* ── SVG Action Icons ──────────────────────────────────────────────────────── */
 const IconCart = () => (
   <svg viewBox="0 0 24 24" width="20" height="20" stroke="currentColor"
        strokeWidth="2" fill="none" strokeLinecap="round" strokeLinejoin="round">
@@ -48,16 +46,19 @@ const IconSignOut = () => (
 );
 
 /* ── Navbar Component ───────────────────────────────────────────────────────── */
-export default function Navbar({ cart, onCartClick }) {
+export default function Navbar({ cart, guestCount = 0, onCartClick }) {
   const [dropOpen, setDropOpen] = useState(false);
   const avatarRef = useRef(null);
-  const navigate  = useNavigate();
+  const navigate = useNavigate();
+  const location = useLocation();
 
-  const user         = (() => { try { return JSON.parse(localStorage.getItem('user') || '{}'); } catch { return {}; } })();
+  const token = localStorage.getItem('token');
+  const isAuthed = Boolean(token);
+  const user = (() => { try { return JSON.parse(localStorage.getItem('user') || '{}'); } catch { return {}; } })();
   const avatarLetter = (user.name || user.email || 'U')[0].toUpperCase();
-  const cartCount    = cart?.items?.reduce((s, i) => s + i.qty, 0) || 0;
+  const serverCartCount = cart?.items?.reduce((s, i) => s + i.qty, 0) || 0;
+  const cartCount = isAuthed ? serverCartCount : guestCount;
 
-  // Close avatar dropdown on outside click
   useEffect(() => {
     const handler = (e) => {
       if (avatarRef.current && !avatarRef.current.contains(e.target)) setDropOpen(false);
@@ -69,35 +70,62 @@ export default function Navbar({ cart, onCartClick }) {
   const signOut = () => {
     localStorage.removeItem('token');
     localStorage.removeItem('user');
-    navigate('/login');
+    setDropOpen(false);
+    navigate('/');
   };
 
   return (
-    <nav className="navbar">
+    <nav className="navbar" aria-label="Primary navigation">
       <div className="navbar-inner">
-
-        {/* ── Brand Logo & Tagline ── */}
+        {/* Brand Logo & Tagline */}
         <div
           className="navbar-brand-container"
-          onClick={() => navigate('/chat')}
+          onClick={() => navigate('/')}
+          role="button"
+          tabIndex={0}
+          onKeyDown={(e) => e.key === 'Enter' && navigate('/')}
           style={{ cursor: 'pointer', display: 'flex', alignItems: 'center', gap: '10px', userSelect: 'none' }}
         >
           <SnapBuyLogo />
           <div style={{ display: 'flex', flexDirection: 'column' }}>
             <span className="navbar-logo">SnapBuy</span>
-            <span style={{ fontSize: '0.72rem', color: '#64748b', marginTop: '-2px', fontWeight: '500', letterSpacing: '-0.01em' }}>
-              Everything you need.
-            </span>
+            <span className="navbar-tagline">Everything you need.</span>
           </div>
         </div>
 
-        {/* ── Right Action Controls ── */}
-        <div className="navbar-right">
-
-          {/* Cart button */}
+        {/* Navigation Links */}
+        <div className="navbar-links">
           <button
+            type="button"
+            className={`navbar-nav-link${location.pathname === '/' ? ' navbar-nav-link--active' : ''}`}
+            onClick={() => navigate('/')}
+          >
+            Shop
+          </button>
+          <button
+            type="button"
+            className={`navbar-nav-link${location.pathname === '/chat' ? ' navbar-nav-link--active' : ''}`}
+            onClick={() => navigate(isAuthed ? '/chat' : '/login?redirect=/chat')}
+          >
+            AI Assistant
+          </button>
+          {isAuthed && (
+            <button
+              type="button"
+              className={`navbar-nav-link${location.pathname === '/history' ? ' navbar-nav-link--active' : ''}`}
+              onClick={() => navigate('/history')}
+            >
+              Orders
+            </button>
+          )}
+        </div>
+
+        {/* Right Action Controls */}
+        <div className="navbar-right">
+          <button
+            type="button"
             className="navbar-cart-btn"
-            onClick={onCartClick ? onCartClick : () => navigate('/chat')}
+            onClick={onCartClick ? onCartClick : () => navigate(isAuthed ? '/chat' : '/')}
             aria-label="View cart"
           >
             <IconCart />
@@ -106,37 +134,51 @@ export default function Navbar({ cart, onCartClick }) {
             )}
           </button>
 
-          {/* Avatar + dropdown */}
-          <div className="navbar-avatar-wrap" ref={avatarRef}>
-            <button
-              className="navbar-avatar"
-              onClick={() => setDropOpen(v => !v)}
-              aria-label="Account menu"
-              aria-expanded={dropOpen}
-            >
-              {avatarLetter}
-            </button>
+          {isAuthed ? (
+            <div className="navbar-avatar-wrap" ref={avatarRef}>
+              <button
+                type="button"
+                className="navbar-avatar"
+                onClick={() => setDropOpen((v) => !v)}
+                aria-label="Account menu"
+                aria-expanded={dropOpen}
+              >
+                {avatarLetter}
+              </button>
 
-            {dropOpen && (
-              <div className="navbar-dropdown anim-fade-in">
-                <div className="navbar-dropdown-user">
-                  <div className="navbar-dropdown-name">{user.name || 'User'}</div>
-                  <div className="navbar-dropdown-email">{user.email}</div>
+              {dropOpen && (
+                <div className="navbar-dropdown anim-fade-in">
+                  <div className="navbar-dropdown-user">
+                    <div className="navbar-dropdown-name">{user.name || 'User'}</div>
+                    <div className="navbar-dropdown-email">{user.email}</div>
+                  </div>
+                  <div className="navbar-dropdown-divider" />
+                  <button type="button" className="navbar-dropdown-item" onClick={() => { setDropOpen(false); navigate('/chat'); }}>
+                    AI Shopping Chat
+                  </button>
+                  <button type="button" className="navbar-dropdown-item" onClick={() => { setDropOpen(false); navigate('/history'); }}>
+                    <IconOrders /> Orders
+                  </button>
+                  <button type="button" className="navbar-dropdown-item" onClick={() => { setDropOpen(false); navigate('/profile'); }}>
+                    Account &amp; Settings
+                  </button>
+                  <div className="navbar-dropdown-divider" />
+                  <button type="button" className="navbar-dropdown-item navbar-dropdown-item--danger" onClick={signOut}>
+                    <IconSignOut /> Sign Out
+                  </button>
                 </div>
-                <div className="navbar-dropdown-divider" />
-                <button className="navbar-dropdown-item" onClick={() => { setDropOpen(false); navigate('/history'); }}>
-                  <IconOrders /> Orders
-                </button>
-                <button className="navbar-dropdown-item" onClick={() => { setDropOpen(false); navigate('/profile'); }}>
-                  Account &amp; Settings
-                </button>
-                <div className="navbar-dropdown-divider" />
-                <button className="navbar-dropdown-item navbar-dropdown-item--danger" onClick={signOut}>
-                  <IconSignOut /> Sign Out
-                </button>
-              </div>
-            )}
-          </div>
+              )}
+            </div>
+          ) : (
+            <div className="navbar-auth-actions">
+              <button type="button" className="navbar-auth-signin" onClick={() => navigate('/login')}>
+                Sign In
+              </button>
+              <button type="button" className="navbar-auth-signup" onClick={() => navigate('/register')}>
+                Create Account
+              </button>
+            </div>
+          )}
         </div>
       </div>
     </nav>

@@ -27,7 +27,7 @@ async function testGroq() {
 
     const content = result.choices[0]?.message?.content;
     console.log('✅ Groq API KEY IS WORKING!');
-    console.log('   Model:    llama3-8b-8192');
+    console.log('   Model:    openai/gpt-oss-20b');
     console.log('   Response:', content);
   } catch (err) {
     console.error('❌ Groq API KEY FAILED');

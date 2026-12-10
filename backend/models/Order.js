@@ -49,7 +49,7 @@ const OrderSchema = new mongoose.Schema({
   },
   status: {
     type: String,
-    enum: ['CART', 'PENDING', 'ORDER_CREATED', 'PAID', 'FAILED', 'RETRY_GENERATED'],
+    enum: ['CART', 'PENDING', 'ORDER_CREATED', 'PAID', 'FAILED', 'RETRY_GENERATED', 'CANCELLED'],
     default: 'PENDING',
   },
   retryCount: {

@@ -670,9 +670,7 @@ export default function Chat() {
     } catch (err) {
       setIsTyping(false);
       showToast(
-        !err.response
-          ? 'Cannot reach server. Is the backend running on port 5000?'
-          : err.response?.data?.error || 'Request failed. Please try again.'
+        err.userMessage || err.response?.data?.error || 'Unable to reach SnapBuy services right now. Please try again.'
       );
     }
   }, [isTyping, awaitingAddress, pendingItems, addMsg, showToast]);
@@ -718,6 +716,14 @@ export default function Chat() {
     } catch { setIsPaying(false); showToast('Could not generate retry. Please try again.'); }
   };
 
+  const handleCancelOrder = async (msgId, orderId) => {
+    removeMsg(msgId);
+    if (orderId) {
+      await api.post(`${API}/orders/${orderId}/cancel`).catch(() => {});
+    }
+    addMsg('ai', 'Your order has been cancelled. Feel free to start a new order anytime.');
+  };
+
   const startNewOrder = () => {
     setReceipt(null);
     setAwaitingAddress(false);
@@ -726,23 +732,19 @@ export default function Chat() {
     setMessages([
       {
         id: 'msg-welcome-new',
-        role: 'ai',
-        type: 'text',
+        type: 'ai',
         content: `Hi ${firstName}! Welcome back to SnapBuy — Everything you need. What would you like to buy today?`,
-        aiData: { confidence: 100, intentSource: 'system', addressResolution: 'profile' }
       },
       {
         id: 'msg-chips-new',
-        role: 'ai',
         type: 'suggestions',
         suggestions: [
-          'Add 1 Wireless Mouse',
-          'Add 1 Notebook Set',
-          'Add 1 Instant Coffee',
-          'Explore Tech Essentials',
-          'Apply WELCOME10 coupon'
-        ]
-      }
+          'Buy 2 Coffee',
+          'Find a wireless mouse',
+          'Order a notebook',
+          'Show my recent orders',
+        ],
+      },
     ]);
     api.post(`${API}/chat`, { message: 'clear cart' }).catch(() => {});
   };
@@ -943,7 +945,7 @@ export default function Chat() {
                   <RetryCard orderId={msg.retryOrderId} amount={msg.retryAmount}
                     onRetry={handleRetry}
                     onDismiss={() => removeMsg(msg.id)}
-                    onCancel={() => { removeMsg(msg.id); addMsg('ai', 'Your order has been cancelled. Feel free to start a new order anytime.'); }}
+                    onCancel={() => handleCancelOrder(msg.id, msg.retryOrderId)}
                     processing={isPaying} />
                 </div>
               );
@@ -953,7 +955,8 @@ export default function Chat() {
                     <p style={{ margin: '0 0 1rem', fontWeight: 500 }}>{msg.content}</p>
                     <div style={{ display: 'flex', gap: '0.5rem', flexWrap: 'wrap' }}>
                       <button onClick={() => setTrackingOrderId(msg.orderId)} style={{ background: '#2563eb', color: '#fff', border: 'none', padding: '0.5rem 1rem', borderRadius: '6px', cursor: 'pointer', fontWeight: 500 }}>Track Order</button>
-                      <button onClick={startNewOrder} style={{ background: '#10b981', color: '#fff', border: 'none', padding: '0.5rem 1rem', borderRadius: '6px', cursor: 'pointer', fontWeight: 500 }}>Start New Order</button>
+                      <button onClick={() => navigate('/history')} style={{ background: '#ffffff', color: '#2563eb', border: '1px solid #bfdbfe', padding: '0.5rem 1rem', borderRadius: '6px', cursor: 'pointer', fontWeight: 500 }}>Order History</button>
+                      <button onClick={startNewOrder} style={{ background: '#16a34a', color: '#fff', border: 'none', padding: '0.5rem 1rem', borderRadius: '6px', cursor: 'pointer', fontWeight: 500 }}>Start New Order</button>
                     </div>
                   </div>
                 </div>

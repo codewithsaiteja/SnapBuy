@@ -2,7 +2,7 @@ import React, { useState } from 'react';
 import api from '../utils/api';
 import './CategoryChips.css';
 
-const API = '/api';
+const API = '';
 
 // SVG icons for each category — no emojis
 const CATEGORY_ICONS = {
@@ -25,13 +25,13 @@ const CATEGORY_ICONS = {
       <path d="M20.84 4.61a5.5 5.5 0 0 0-7.78 0L12 5.67l-1.06-1.06a5.5 5.5 0 0 0-7.78 7.78l1.06 1.06L12 21.23l7.78-7.78 1.06-1.06a5.5 5.5 0 0 0 0-7.78z"/>
     </svg>
   ),
-  'Home & Kitchen': (
+  'Student Essentials': (
     <svg viewBox="0 0 24 24" width="14" height="14" stroke="currentColor" strokeWidth="2" fill="none" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
-      <path d="M3 9l9-7 9 7v11a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z"/>
-      <polyline points="9 22 9 12 15 12 15 22"/>
+      <path d="M4 19.5A2.5 2.5 0 0 1 6.5 17H20"/>
+      <path d="M6.5 2H20v20H6.5A2.5 2.5 0 0 1 4 19.5v-15A2.5 2.5 0 0 1 6.5 2z"/>
     </svg>
   ),
-  Snacks: (
+  'Coffee & Tea': (
     <svg viewBox="0 0 24 24" width="14" height="14" stroke="currentColor" strokeWidth="2" fill="none" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
       <path d="M18 8h1a4 4 0 0 1 0 8h-1"/>
       <path d="M2 8h16v9a4 4 0 0 1-4 4H6a4 4 0 0 1-4-4V8z"/>
@@ -40,19 +40,21 @@ const CATEGORY_ICONS = {
       <line x1="14" y1="1" x2="14" y2="4"/>
     </svg>
   ),
-  Electrical: (
+  'Office & Work': (
     <svg viewBox="0 0 24 24" width="14" height="14" stroke="currentColor" strokeWidth="2" fill="none" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
-      <polygon points="13 2 3 14 12 14 11 22 21 10 12 10 13 2"/>
+      <rect x="2" y="7" width="20" height="14" rx="2"/>
+      <path d="M16 7V5a2 2 0 0 0-2-2h-4a2 2 0 0 0-2 2v2"/>
     </svg>
   ),
 };
 
 const CATEGORIES = [
+  { label: 'Electronics & Gadgets', value: 'Electronics' },
+  { label: 'Student Essentials',    value: 'Student Essentials' },
+  { label: 'Office & Work',         value: 'Office & Work' },
+  { label: 'Coffee & Tea',          value: 'Coffee & Tea' },
+  { label: 'Personal Care',         value: 'Personal Care' },
   { label: 'Groceries & Essentials', value: 'Groceries' },
-  { label: 'Electronics & Gadgets',  value: 'Electronics' },
-  { label: 'Personal Care',          value: 'Personal Care' },
-  { label: 'Home & Kitchen',         value: 'Home & Kitchen' },
-  { label: 'Electrical',             value: 'Electrical' },
 ];
 
 /**

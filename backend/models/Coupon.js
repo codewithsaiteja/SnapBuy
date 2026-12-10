@@ -102,7 +102,9 @@ CouponSchema.methods.check = function (userId, subtotal) {
   }
 
   // Apply max discount cap
-  const effectiveMax = this.maxDiscount === Infinity ? discountAmount : this.maxDiscount;
+  const effectiveMax = (this.maxDiscount === Infinity || this.maxDiscount == null)
+    ? discountAmount
+    : this.maxDiscount;
   discountAmount = Math.min(discountAmount, effectiveMax);
   discountAmount = Math.max(0, discountAmount);
 

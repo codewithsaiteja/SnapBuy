@@ -1,7 +1,9 @@
 import React, { useState, useMemo, useEffect } from 'react';
-import { useNavigate } from 'react-router-dom';
+import { useNavigate, useSearchParams, useLocation } from 'react-router-dom';
 import api from '../utils/api';
 import './Login.css';
+
+const EMAIL_REGEX = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
 
 function checkPasswordStrength(password) {
   if (!password) return { score: 0, label: '', color: '', percent: 0, checks: {} };
@@ -21,15 +23,35 @@ function checkPasswordStrength(password) {
   score += checks.number ? 1 : 0;
   score += checks.special ? 1 : 0;
 
-  if (score <= 1) return { score: 1, label: 'Weak', color: '#e53935', percent: 25, checks };
-  if (score === 2) return { score: 2, label: 'Fair', color: '#fb8c00', percent: 50, checks };
-  if (score === 3) return { score: 3, label: 'Good', color: '#1e88e5', percent: 75, checks };
-  return { score: 4, label: 'Strong', color: '#43a047', percent: 100, checks };
+  if (password.length < 6 || score <= 1) return { score: 1, label: 'Weak', color: '#dc2626', percent: 25, checks };
+  if (score === 2) return { score: 2, label: 'Fair', color: '#d97706', percent: 50, checks };
+  if (score === 3) return { score: 3, label: 'Good', color: '#2563eb', percent: 75, checks };
+  return { score: 4, label: 'Strong', color: '#16a34a', percent: 100, checks };
 }
 
 function formatPhoneInput(value) {
-  const digits = value.replace(/\D/g, '').slice(0, 10);
-  return digits;
+  return value.replace(/\D/g, '').slice(0, 12);
+}
+
+async function syncGuestCartAfterAuth() {
+  try {
+    const rawItems = localStorage.getItem('snapbuy_guest_cart');
+    const items = rawItems ? JSON.parse(rawItems) : [];
+    if (Array.isArray(items) && items.length > 0) {
+      for (const item of items) {
+        if (item?.name && item?.qty > 0) {
+          await api.post('/cart/add', { productName: item.name, qty: item.qty }).catch(() => {});
+        }
+      }
+      localStorage.removeItem('snapbuy_guest_cart');
+    }
+
+    const coupon = localStorage.getItem('snapbuy_guest_coupon');
+    if (coupon) {
+      await api.post('/coupon/apply', { couponCode: coupon }).catch(() => {});
+      localStorage.removeItem('snapbuy_guest_coupon');
+    }
+  } catch { /* non-fatal */ }
 }
 
 function OTPInput({ otp, setOtp, onComplete, disabled, devOtp }) {
@@ -97,8 +119,8 @@ function OTPInput({ otp, setOtp, onComplete, disabled, devOtp }) {
   );
 }
 
-function Login() {
-  const [isRegister, setIsRegister] = useState(false);
+function Login({ initialMode = 'login' }) {
+  const [isRegister, setIsRegister] = useState(initialMode === 'register');
   const [formData, setFormData] = useState({ name: '', email: '', phoneNumber: '', password: '', confirmPassword: '' });
   const [error, setError] = useState('');
   const [loading, setLoading] = useState(false);
@@ -110,6 +132,13 @@ function Login() {
   const [verificationSuccess, setVerificationSuccess] = useState(false);
   const [resendSeconds, setResendSeconds] = useState(30);
   const navigate = useNavigate();
+  const [searchParams] = useSearchParams();
+  const location = useLocation();
+
+  useEffect(() => {
+    if (location.pathname === '/register') setIsRegister(true);
+    else if (location.pathname === '/login') setIsRegister(false);
+  }, [location.pathname]);
 
   useEffect(() => {
     if (!verificationState.active) return;
@@ -130,7 +159,10 @@ function Login() {
     [formData.password]
   );
 
-  const isSubmitDisabled = loading || (isRegister && strength.score < 3);
+  const safeRedirectTarget = useMemo(() => {
+    const raw = searchParams.get('redirect') || '/chat';
+    return raw.startsWith('/') && !raw.startsWith('//') ? raw : '/chat';
+  }, [searchParams]);
 
   const resetForm = () => {
     setFormData({ name: '', email: '', phoneNumber: '', password: '', confirmPassword: '' });
@@ -139,8 +171,37 @@ function Login() {
     setResendSeconds(30);
   };
 
+  const validateBeforeSubmit = () => {
+    if (isRegister && !formData.name.trim()) {
+      return 'Name is required.';
+    }
+    if (!formData.email.trim() || !EMAIL_REGEX.test(formData.email.trim())) {
+      return 'Please enter a valid email address.';
+    }
+    if (!formData.password) {
+      return 'Password is required.';
+    }
+    if (isRegister) {
+      if (formData.password.length < 6) {
+        return 'Password must be at least 6 characters.';
+      }
+      if (formData.password !== formData.confirmPassword) {
+        return 'Passwords do not match.';
+      }
+    }
+    return null;
+  };
+
   const handleSubmit = async (e) => {
     e.preventDefault();
+    if (loading) return;
+
+    const validationError = validateBeforeSubmit();
+    if (validationError) {
+      setError(validationError);
+      return;
+    }
+
     setError('');
     setLoading(true);
 
@@ -148,13 +209,13 @@ function Login() {
       const endpoint = isRegister ? '/auth/register' : '/auth/login';
       const payload = isRegister
         ? {
-            name: formData.name,
-            email: formData.email,
-            phoneNumber: formData.phoneNumber,
+            name: formData.name.trim(),
+            email: formData.email.trim(),
+            ...(formData.phoneNumber.trim() ? { phoneNumber: formData.phoneNumber.trim() } : {}),
             password: formData.password,
             confirmPassword: formData.confirmPassword,
           }
-        : { email: formData.email, password: formData.password };
+        : { email: formData.email.trim(), password: formData.password };
 
       const response = await api.post(endpoint, payload);
 
@@ -176,8 +237,9 @@ function Login() {
 
       if (response.data.token) {
         localStorage.setItem('token', response.data.token);
-        localStorage.setItem('user', JSON.stringify(response.data.user));
-        navigate('/chat');
+        localStorage.setItem('user', JSON.stringify(response.data.user || {}));
+        await syncGuestCartAfterAuth();
+        navigate(safeRedirectTarget, { replace: true });
       }
     } catch (err) {
       if (err.response?.status === 403 && err.response?.data?.requiresPhoneVerification) {
@@ -195,8 +257,9 @@ function Login() {
         return;
       }
 
-      setError(err.userMessage || err.response?.data?.error || 'Something went wrong. Please try again.');
-      console.error('[Auth error]', err.response?.data || err.message);
+      const msg = err.userMessage || err.response?.data?.error || 'Something went wrong. Please try again.';
+      setError(msg);
+      console.error('[Auth error]', msg);
     } finally {
       setLoading(false);
     }
@@ -204,11 +267,18 @@ function Login() {
 
   const handleChange = (e) => {
     const { name, value } = e.target;
+    setError('');
     if (name === 'phoneNumber') {
       setFormData({ ...formData, phoneNumber: formatPhoneInput(value) });
       return;
     }
     setFormData({ ...formData, [name]: value });
+  };
+
+  const handleEmailBlur = () => {
+    if (formData.email.trim() && !EMAIL_REGEX.test(formData.email.trim())) {
+      setError('Please enter a valid email address.');
+    }
   };
 
   const handleOtpSubmit = async (code) => {
@@ -224,7 +294,6 @@ function Login() {
       localStorage.removeItem('token');
       localStorage.removeItem('user');
       setVerificationSuccess(true);
-      // Automatically switch mode and clear verification active after 3 seconds
       setTimeout(() => {
         setVerificationState({ active: false, token: '', phone: '', devOtp: '', expiresAt: null });
         setVerificationSuccess(false);
@@ -253,10 +322,13 @@ function Login() {
   };
 
   const switchMode = () => {
-    setIsRegister(!isRegister);
+    const nextIsRegister = !isRegister;
+    setIsRegister(nextIsRegister);
     setVerificationState({ active: false, token: '', phone: '', devOtp: '', expiresAt: null });
     setVerificationSuccess(false);
     resetForm();
+    const qs = searchParams.toString();
+    navigate(`${nextIsRegister ? '/register' : '/login'}${qs ? `?${qs}` : ''}`, { replace: true });
   };
 
   if (verificationSuccess) {
@@ -270,10 +342,10 @@ function Login() {
             </svg>
             <span>SnapBuy</span>
           </div>
-          <div style={{ textAlign: 'center', marginTop: '1rem', color: '#43a047' }}>
+          <div style={{ textAlign: 'center', marginTop: '1rem', color: '#16a34a' }}>
             <svg viewBox="0 0 24 24" width="48" height="48" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" style={{ marginBottom: '1rem' }}>
-              <path d="M22 11.08V12a10 10 0 1 1-5.93-9.14"></path>
-              <polyline points="22 4 12 14.01 9 11.01"></polyline>
+              <path d="M22 11.08V12a10 10 0 1 1-5.93-9.14" />
+              <polyline points="22 4 12 14.01 9 11.01" />
             </svg>
             <h2 style={{ fontSize: '1.25rem', marginBottom: '0.5rem', color: '#1e293b' }}>Verification successful</h2>
             <p style={{ color: '#64748b', fontSize: '0.9rem', marginBottom: '1.5rem' }}>Your SnapBuy account is ready. Please log in to continue.</p>
@@ -298,22 +370,17 @@ function Login() {
             <span>SnapBuy</span>
           </div>
           <h2>Verify your phone number</h2>
-
           <p className="otp-subtitle">
             We sent a verification code to<br />
             <strong>{verificationState.phone}</strong>
           </p>
-
           {error && <div className="error-message">{error}</div>}
-
           <div className="otp-box-wrap">
             <OTPInput otp={otp} setOtp={setOtp} onComplete={handleOtpSubmit} disabled={otpLoading} devOtp={verificationState.devOtp} />
           </div>
-
           <button className="submit-btn" disabled={otpLoading || otp.join('').length !== 6} onClick={() => handleOtpSubmit(otp.join(''))}>
             {otpLoading ? 'Verifying…' : 'Verify'}
           </button>
-
           <div className="otp-meta">
             <button type="button" className="otp-link" disabled={resendSeconds > 0} onClick={handleResendOtp}>
               {resendSeconds > 0 ? `Resend code in ${resendSeconds}s` : 'Resend code'}
@@ -330,17 +397,24 @@ function Login() {
   return (
     <div className="login-container">
       <div className="login-card">
-        <div className="login-brand">
+        <div
+          className="login-brand"
+          onClick={() => navigate('/')}
+          role="button"
+          tabIndex={0}
+          onKeyDown={(e) => e.key === 'Enter' && navigate('/')}
+          style={{ cursor: 'pointer' }}
+        >
           <svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="#2563eb" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
             <circle cx="9" cy="21" r="1"/><circle cx="20" cy="21" r="1"/>
             <path d="M1 1h4l2.68 13.39a2 2 0 0 0 2 1.61h9.72a2 2 0 0 0 2-1.61L23 6H6"/>
           </svg>
           <span>SnapBuy</span>
         </div>
-        <h2>{isRegister ? 'Create Account' : 'SnapBuy — Everything you need.'}</h2>
+        <h2>{isRegister ? 'Create your SnapBuy account' : 'Everything you need.'}</h2>
 
         {error && (
-          <div className="error-message">
+          <div className="error-message" role="alert">
             <svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="10"/><line x1="12" y1="8" x2="12" y2="12"/><line x1="12" y1="16" x2="12.01" y2="16"/></svg>
             {error}
           </div>
@@ -349,43 +423,46 @@ function Login() {
         <form onSubmit={handleSubmit} noValidate>
           {isRegister && (
             <div className="form-group">
-              <label>Name</label>
+              <label htmlFor="auth-name">Name</label>
               <input
+                id="auth-name"
                 type="text"
                 name="name"
                 value={formData.name}
                 onChange={handleChange}
                 required
-                placeholder="Enter your name"
+                placeholder="Enter your full name"
                 autoComplete="name"
               />
             </div>
           )}
 
           <div className="form-group">
-            <label>Email</label>
+            <label htmlFor="auth-email">Email Address</label>
             <input
+              id="auth-email"
               type="email"
               name="email"
               value={formData.email}
               onChange={handleChange}
+              onBlur={handleEmailBlur}
               required
-              placeholder="Enter your email"
+              placeholder="you@example.com"
               autoComplete="email"
             />
           </div>
 
           {isRegister && (
             <div className="form-group">
-              <label>Phone Number</label>
+              <label htmlFor="auth-phone">Phone Number <span style={{ fontWeight: 400, color: '#94a3b8' }}>(Optional)</span></label>
               <div className="phone-wrapper">
                 <span className="phone-prefix">+91</span>
                 <input
+                  id="auth-phone"
                   type="tel"
                   name="phoneNumber"
                   value={formData.phoneNumber}
                   onChange={handleChange}
-                  required
                   placeholder="9876543210"
                   autoComplete="tel"
                 />
@@ -394,15 +471,16 @@ function Login() {
           )}
 
           <div className="form-group">
-            <label>Password</label>
+            <label htmlFor="auth-password">Password</label>
             <div className="password-wrapper">
               <input
+                id="auth-password"
                 type={showPassword ? 'text' : 'password'}
                 name="password"
                 value={formData.password}
                 onChange={handleChange}
                 required
-                placeholder={isRegister ? 'Create a strong password' : 'Enter your password'}
+                placeholder={isRegister ? 'Minimum 6 characters' : 'Enter your password'}
                 autoComplete={isRegister ? 'new-password' : 'current-password'}
               />
               <button
@@ -421,9 +499,10 @@ function Login() {
 
             {isRegister && (
               <div className="form-group confirm-group">
-                <label>Confirm Password</label>
+                <label htmlFor="auth-confirm-pw">Confirm Password</label>
                 <div className="password-wrapper">
                   <input
+                    id="auth-confirm-pw"
                     type={showConfirmPassword ? 'text' : 'password'}
                     name="confirmPassword"
                     value={formData.confirmPassword}
@@ -450,8 +529,8 @@ function Login() {
 
             {!isRegister && (
               <div style={{ textAlign: 'right', marginTop: '0.5rem' }}>
-                <span 
-                  onClick={() => navigate('/forgot-password')} 
+                <span
+                  onClick={() => navigate('/forgot-password')}
                   style={{ color: '#2563eb', fontSize: '0.875rem', cursor: 'pointer', textDecoration: 'underline' }}
                 >
                   Forgot Password?
@@ -473,37 +552,26 @@ function Login() {
                 <span className="strength-label" style={{ color: strength.color }}>
                   {strength.label}
                 </span>
-
-                {strength.score < 3 && (
-                  <div className="strength-suggestion">
-                    <strong>Tip:</strong> Add{' '}
-                    {!strength.checks?.uppercase && 'an uppercase letter, '}
-                    {!strength.checks?.number && 'a number, '}
-                    {!strength.checks?.special && 'a special character like @ # $ !, '}
-                    {!strength.checks?.length && 'at least 8 characters '}
-                    to make it stronger.
-                  </div>
-                )}
               </div>
             )}
           </div>
 
-          <button type="submit" className="submit-btn" disabled={isSubmitDisabled}>
+          <button type="submit" className="submit-btn" disabled={loading}>
             {loading
-              ? 'Please wait…'
-              : isRegister
-                ? strength.score < 3
-                  ? `Password too ${strength.label || 'short'}`
-                  : 'Register'
-                : 'Login'}
+              ? (isRegister ? 'Creating account…' : 'Logging in…')
+              : (isRegister ? 'Create Account' : 'Log In')}
           </button>
         </form>
 
         <p className="toggle-text">
           {isRegister ? 'Already have an account? ' : "Don't have an account? "}
           <span onClick={switchMode}>
-            {isRegister ? 'Login' : 'Register'}
+            {isRegister ? 'Log in' : 'Create one'}
           </span>
+        </p>
+
+        <p className="toggle-text" style={{ marginTop: '10px', fontSize: '0.82rem' }}>
+          <span onClick={() => navigate('/')}>← Back to Storefront</span>
         </p>
       </div>
     </div>

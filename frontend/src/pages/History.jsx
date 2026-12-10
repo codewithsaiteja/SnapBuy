@@ -64,6 +64,18 @@ function OrderModal({ order, onClose }) {
               </span>
             </div>
           ))}
+          {(order.discountAmount > 0 || order.subtotalAmount > order.totalAmount) && (
+            <>
+              <div className="modal-item-row" style={{ fontSize: '0.85rem', color: '#64748b' }}>
+                <span>Subtotal</span>
+                <span>₹{(order.subtotalAmount || order.totalAmount).toLocaleString('en-IN')}</span>
+              </div>
+              <div className="modal-item-row" style={{ fontSize: '0.85rem', color: '#16a34a' }}>
+                <span>Discount {order.couponCode ? `(${order.couponCode})` : ''}</span>
+                <span>-₹{(order.discountAmount || 0).toLocaleString('en-IN')}</span>
+              </div>
+            </>
+          )}
           <div className="modal-total-row">
             <span>Total</span>
             <span className="modal-total-amount">₹{order.totalAmount.toLocaleString('en-IN')}</span>
@@ -97,6 +109,7 @@ export default function History() {
   const [error,   setError]   = useState(null);
   const [selected, setSelected] = useState(null);
   const [trackingOrderId, setTrackingOrderId] = useState(null);
+  const [callNotice, setCallNotice] = useState('');
   const navigate = useNavigate();
 
   useEffect(() => {
@@ -243,13 +256,21 @@ export default function History() {
       {/* Order detail modal */}
       {selected && <OrderModal order={selected} onClose={() => setSelected(null)} />}
 
+      {/* Tracking call notice */}
+      {callNotice && (
+        <div role="status" style={{ maxWidth: '860px', margin: '0 auto 14px', padding: '10px 16px', background: '#eff6ff', border: '1px solid #bfdbfe', color: '#1d4ed8', borderRadius: '10px', fontSize: '0.875rem', fontWeight: 500 }}>
+          {callNotice}
+        </div>
+      )}
+
       {/* Tracking modal */}
       {trackingOrderId && (
         <TrackingModal 
           orderId={trackingOrderId} 
           onClose={() => setTrackingOrderId(null)} 
           onSimulateCall={(partner) => {
-             alert(`Simulating call to ${partner}...`);
+            setCallNotice(`Connecting call with ${partner}, your SnapBuy delivery partner.`);
+            setTimeout(() => setCallNotice(''), 5000);
           }}
         />
       )}

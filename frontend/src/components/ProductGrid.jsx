@@ -1,4 +1,5 @@
 import React, { useEffect, useState } from 'react';
+import api from '../utils/api';
 import './ProductGrid.css';
 
 // SVG icons keyed by product name (lowercase)
@@ -55,9 +56,8 @@ export default function ProductGrid({ onBuy }) {
   const [loading,  setLoading]  = useState(true);
 
   useEffect(() => {
-    fetch('/api/products')
-      .then(r => r.json())
-      .then(d => { if (d.products) setProducts(d.products); })
+    api.get('/products')
+      .then(({ data }) => { if (data?.products) setProducts(data.products); })
       .catch(() => {})
       .finally(() => setLoading(false));
   }, []);
@@ -77,7 +77,7 @@ export default function ProductGrid({ onBuy }) {
       {products.map(p => (
         <button key={p._id} className="product-card" onClick={() => onBuy(p.name)}>
           <div className="product-card__icon" aria-hidden="true">
-            {p.emoji || getIcon(p.name)}
+            {getIcon(p.name)}
           </div>
           <div className="product-card__name">{p.name}</div>
           <div className="product-card__price">₹{p.price.toLocaleString('en-IN')}</div>

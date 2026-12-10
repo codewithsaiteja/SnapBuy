@@ -82,11 +82,7 @@ export default function Auth() {
         navigate('/');
       }
     } catch (err) {
-      if (!err.response) {
-        setError('Cannot reach server. Is the backend running on port 5000?');
-      } else {
-        setError(err.response.data?.error || 'Something went wrong. Please try again.');
-      }
+      setError(err.userMessage || err.response?.data?.error || 'Something went wrong. Please try again.');
     } finally {
       setLoading(false);
     }
