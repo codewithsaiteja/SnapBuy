@@ -788,7 +788,8 @@
   .home-hero { padding: 24px 18px; }
   .home-hero__title { font-size: 1.5rem; }
   .home-ai-bar { flex-wrap: wrap; }
-  .home-ai-bar__chat-link { display: none; }
+  .home-ai-bar__input { flex: 1 1 180px; }
+  .home-ai-bar__chat-link { width: 100%; text-align: center; }
   .home-ai-result__grid { grid-template-columns: 1fr; }
 }
 @media (max-width: 480px) {

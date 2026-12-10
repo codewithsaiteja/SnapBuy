@@ -250,20 +250,6 @@
 .navbar-dropdown-item--danger { color: var(--red); }
 .navbar-dropdown-item--danger:hover { background: var(--red-bg); }
 
-/* Responsive */
-@media (max-width: 640px) {
-  .navbar-inner { padding: 0 14px; gap: 8px; }
-  .navbar-search { max-width: none; }
-  .navbar-logo   { font-size: 1rem; }
-  .navbar-tagline { display: none; }
-  .navbar-links { display: none; }
-  .navbar-auth-signin { padding: 6px 10px; font-size: 0.78rem; }
-  .navbar-auth-signup { padding: 6px 10px; font-size: 0.78rem; }
-}
-@media (max-width: 480px) {
-  .navbar-search { display: none; }
-}
-
 .navbar-tagline {
   font-size: 0.72rem;
   color: #64748b;
@@ -315,6 +301,7 @@
   font-size: 0.84rem;
   font-weight: 600;
   cursor: pointer;
+  white-space: nowrap;
   transition: border-color 0.15s, color 0.15s;
 }
 .navbar-auth-signin:hover {
@@ -331,10 +318,28 @@
   font-size: 0.84rem;
   font-weight: 600;
   cursor: pointer;
+  white-space: nowrap;
   transition: background 0.15s;
 }
 .navbar-auth-signup:hover {
   background: var(--blue-hover);
+}
+
+/* Responsive — must come AFTER base classes */
+@media (max-width: 720px) {
+  .navbar-inner { padding: 0 12px; gap: 8px; }
+  .navbar-search { max-width: none; }
+  .navbar-logo   { font-size: 1rem; }
+  .navbar-tagline { display: none; }
+  .navbar-links { display: none; }
+  .navbar-right { gap: 6px; }
+  .navbar-cart-btn { width: 36px; height: 36px; }
+  .navbar-auth-actions { gap: 6px; }
+  .navbar-auth-signin { padding: 6px 10px; font-size: 0.78rem; }
+  .navbar-auth-signup { padding: 7px 10px; font-size: 0.78rem; }
+}
+@media (max-width: 480px) {
+  .navbar-search { display: none; }
 }
 
 /* Empty state item in dropdown */
